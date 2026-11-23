@@ -1,8 +1,8 @@
 /* eslint-disable max-lines -- skill 发现 + 校验 + 状态 + 通用目录管理在同一服务里聚合，分层后跳转成本更高 */
 import { access, appendFile, cp, mkdir, realpath, rm, readFile, readdir } from "node:fs/promises";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { existsSync, type Dirent } from "node:fs";
 import { createHash } from "node:crypto";
-import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type {
@@ -67,6 +67,9 @@ function truncateDescription(value: string, maxLength: number): string {
 function resolveUserHomeDir() {
   const envHome = process.env.HOME?.trim() || process.env.USERPROFILE?.trim();
   return envHome && envHome.length > 0 ? envHome : homedir();
+function resolveUserHomeDir(): string {
+  // 与原版数据隔离：统一走 resolveUserDataHome，不直接读 HOME/USERPROFILE。
+  return resolveUserDataHome();
 }
 
 interface SkillsServiceOptions {
