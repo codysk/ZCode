@@ -42,6 +42,21 @@ alias 的 host/port/username/privateKeyPath（见 [SSH Config Alias](ui/ssh-conf
   `buildSSHConnectConfig` 规则继续生效）；config 解析出的 identityfile 以私钥内容
   参与认证，passphrase 仍来自 target。
 
+### SSH agent 转发
+
+- 触发条件：目标主机的认证**实际经过本机 SSH agent**（ssh2 调用了 agent 签名）时，这条连接上
+  之后的每个 exec 会话都申请 agent 转发（`auth-agent-req@openssh.com`）。私钥或密码认证
+  成功、agent 未参与签名时不申请，本机 agent 不会暴露给远端。
+- 远端效果：sshd 接受申请后为该会话创建转发 socket 并设置 `SSH_AUTH_SOCK`；远端 server
+  进程由其中一个 exec 会话启动并继承该变量，其子进程（agent 的 Bash 工具）因此可以使用本机
+  agent（例如在远端 `git clone` / `ssh` 到其他主机）。socket 的生命周期跟随所在 exec 通道，
+  通道关闭后失效，与 OpenSSH 的会话语义一致。
+- 主机配置需允许 `AllowAgentForwarding`（OpenSSH 默认允许）；被拒绝时会话照常执行，只是远端
+  没有 `SSH_AUTH_SOCK`，不视为连接错误。
+- 判定方式：`buildSSHConnectConfig` 在 agent 生效时传入带使用记录的 agent 包装对象
+  （`createUsageTrackingAgent`），连接 ready 后读取「是否调用过签名」作为开关；断线重连时
+  重新判定。跳板机连接不涉及（转发属于目标主机的会话）。
+
 ### 生命周期
 
 - 代理链的所有 ssh2 client、channel 与 ProxyCommand 子进程由 SSHBackend 统一登记，

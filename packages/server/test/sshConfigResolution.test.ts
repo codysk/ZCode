@@ -11,6 +11,11 @@ import {
   readUsablePrivateKey,
   resolveSshConnectPlan,
 } from "../src/remote/sshConfigResolution.js";
+import {
+  buildSSHConnectConfig,
+  resetAgentAuthUsage,
+  wasAgentUsedForAuth,
+} from "../src/remote/sshAuth.js";
 
 const tempDirs: string[] = [];
 afterAll(async () => {
@@ -207,5 +212,43 @@ describe("resolveSshConnectPlan", () => {
     }
     expect(plan.target.host).toBe("zcode-resolution-probe.invalid");
     expect(plan.target.username).toBe("ops");
+  });
+});
+
+// spec：docs/ssh-remote-config-resolution.md「SSH agent 转发」
+describe("agent 转发的触发判定", () => {
+  const base = { host: "example.com", username: "u" };
+  const previous = process.env["SSH_AUTH_SOCK"];
+
+  it("agent 生效时传入带使用记录的包装对象，未签名前不算使用", async () => {
+    const socketPath = join(await createTempDir(), "no-such-agent.sock");
+    process.env["SSH_AUTH_SOCK"] = socketPath;
+    const config = buildSSHConnectConfig(base);
+    expect(typeof config.agent).toBe("object");
+    expect(wasAgentUsedForAuth(config.agent)).toBe(false);
+
+    // ssh2 认证经过 agent 时会调用 sign；这里 socket 不存在，回调报错，但使用记录已写入。
+    await new Promise<void>((resolve) => {
+      (config.agent as { sign: (...args: unknown[]) => void }).sign(
+        {},
+        Buffer.alloc(0),
+        {},
+        () => resolve(),
+      );
+    });
+    expect(wasAgentUsedForAuth(config.agent)).toBe(true);
+
+    // 同一份 config 会被断线重连复用，发起下一轮连接前必须能清零。
+    resetAgentAuthUsage(config.agent);
+    expect(wasAgentUsedForAuth(config.agent)).toBe(false);
+  });
+
+  it("密码模式默认不带 agent；未包装的 agent 一律视为未使用", () => {
+    const config = buildSSHConnectConfig({ ...base, password: "secret" });
+    expect(config.agent).toBeUndefined();
+    expect(wasAgentUsedForAuth(undefined)).toBe(false);
+    expect(wasAgentUsedForAuth("/tmp/agent.sock")).toBe(false);
+    if (previous === undefined) delete process.env["SSH_AUTH_SOCK"];
+    else process.env["SSH_AUTH_SOCK"] = previous;
   });
 });

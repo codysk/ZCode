@@ -1,4 +1,4 @@
-import type { ConnectConfig } from "ssh2";
+import { createAgent, type BaseAgent, type ConnectConfig } from "ssh2";
 import type { PublicZCodeErrorCode } from "@zcode/shared";
 
 export const SSH_READY_TIMEOUT_MS = 60_000;
@@ -25,6 +25,50 @@ function isInvalidPrivateKeyPassphraseMessage(message: string): boolean {
   return /(bad passphrase|key integrity check failed|unable to authenticate data)/i.test(message);
 }
 
+/** agent 包装对象 → 是否被 ssh2 调用过签名；用 WeakMap 避免给 ssh2 的 agent 对象加额外属性。 */
+const agentAuthUsage = new WeakMap<BaseAgent, { read: () => boolean; reset: () => void }>();
+
+/**
+ * 包装本机 agent，记录 ssh2 是否真的调用过它签名。
+ * 只有认证经过 agent 时才对远端会话申请 agent 转发（spec：docs/ssh-remote-config-resolution.md
+ * 「SSH agent 转发」）；私钥/密码认证成功时不把本机 agent 暴露给远端。
+ */
+export function createUsageTrackingAgent(socketPath: string): BaseAgent {
+  const agent = createAgent(socketPath);
+  let usedForAuth = false;
+  const tracked = new Proxy(agent, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver);
+      if (property === "sign") {
+        return (...args: Parameters<BaseAgent["sign"]>) => {
+          usedForAuth = true;
+          return (value as BaseAgent["sign"]).apply(target, args);
+        };
+      }
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  agentAuthUsage.set(tracked, {
+    read: () => usedForAuth,
+    reset: () => {
+      usedForAuth = false;
+    },
+  });
+  return tracked;
+}
+
+/** 每次发起连接前调用：同一份 config 会被断线重连复用，上一轮的记录不能带到本轮。 */
+export function resetAgentAuthUsage(agent: ConnectConfig["agent"]): void {
+  if (typeof agent === "object" && agent !== null) agentAuthUsage.get(agent)?.reset();
+}
+
+/** 连接 ready 后调用：本次认证是否经过 agent（未使用包装对象时一律视为否）。 */
+export function wasAgentUsedForAuth(agent: ConnectConfig["agent"]): boolean {
+  return (
+    typeof agent === "object" && agent !== null && (agentAuthUsage.get(agent)?.read() ?? false)
+  );
+}
+
 export function buildSSHConnectConfig(input: SSHConnectConfigInput): ConnectConfig {
   const hasPassword = typeof input.password === "string" && input.password.length > 0;
 
@@ -32,6 +76,7 @@ export function buildSSHConnectConfig(input: SSHConnectConfigInput): ConnectConf
   // 某些主机 MaxAuthTries 很小，公钥阶段就会把认证次数耗尽，导致正确密码也无法进入认证。
   // 这里改成“显式传入 agent 才启用”；否则密码模式默认禁用隐式 agent。
   const resolvedAgent = input.agent ?? (hasPassword ? undefined : process.env["SSH_AUTH_SOCK"]);
+  // agent 生效时传入带使用记录的包装对象，供连接层判断是否需要 agent 转发。
 
   return {
     host: input.host,
@@ -40,7 +85,7 @@ export function buildSSHConnectConfig(input: SSHConnectConfigInput): ConnectConf
     privateKey: input.privateKey,
     passphrase: input.passphrase,
     password: hasPassword ? input.password : undefined,
-    agent: resolvedAgent,
+    agent: resolvedAgent ? createUsageTrackingAgent(resolvedAgent) : undefined,
     // ssh2 默认 readyTimeout 是 20s，公网弱网或服务端抖动时容易误判超时。
     // 这里显式放宽连接握手超时，既给真实慢连接机会，也让错误归一化能和实际配置保持一致。
     readyTimeout: SSH_READY_TIMEOUT_MS,

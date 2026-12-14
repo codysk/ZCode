@@ -1,6 +1,6 @@
 /* eslint-disable max-lines -- SSH backend 集中维护连接、exec、SFTP 上传和 fallback 进度链路；集中维护以避免拆分引入远端连接回归。 */
 import { Client as SSHClient } from "ssh2";
-import type { ConnectConfig } from "ssh2";
+import type { ConnectConfig, ExecOptions } from "ssh2";
 import { createReadStream } from "node:fs";
 import type { Duplex } from "node:stream";
 import { posix } from "node:path";
@@ -36,6 +36,8 @@ import {
   buildSSHConnectConfig,
   createKeyboardInteractiveResponder,
   normalizeSSHConnectError,
+  resetAgentAuthUsage,
+  wasAgentUsedForAuth,
 } from "@zcode/server/remote/sshAuth.js";
 import { resolveSshExecutablePath } from "@zcode/services/node";
 import {
@@ -138,6 +140,8 @@ export class SSHBackend implements IRemoteBackend {
   private readonly sshConfigAlias: string | undefined;
   /** config 代理链（ProxyJump / ProxyCommand）的传输层；断线重连与 dispose 负责销毁。 */
   private proxyTransport: SshProxyTransport | null = null;
+  /** 本次连接的认证是否经过本机 SSH agent；为 true 时 exec 会话申请 agent 转发。 */
+  private agentForwardingEnabled = false;
   private readonly disconnectEmitter = new Emitter<RemoteDisconnectEvent>();
   readonly onDidDisconnect = this.disconnectEmitter.event;
 
@@ -232,6 +236,9 @@ export class SSHBackend implements IRemoteBackend {
       };
       const handleReady = () => {
         settle();
+        // 认证经过本机 agent 时，后续 exec 会话才申请 agent 转发（spec：docs/ssh-remote-config-resolution.md
+        // 「SSH agent 转发」）。每次连接重新判定，断线重连后与当次认证方式一致。
+        this.agentForwardingEnabled = wasAgentUsedForAuth(connectConfig.agent);
         this.connected = true;
         this.hasEverConnected = true;
         this.disconnectReported = false;
@@ -239,6 +246,7 @@ export class SSHBackend implements IRemoteBackend {
       };
       const handleConnectError = (error: unknown) => {
         settle();
+        this.agentForwardingEnabled = false;
         reject(
           normalizeSSHConnectError(error, {
             additionalVerificationPrompted: this.additionalVerificationPrompted,
@@ -258,6 +266,8 @@ export class SSHBackend implements IRemoteBackend {
       this.client.once("ready", handleReady);
       this.client.once("error", handleConnectError);
       this.additionalVerificationPrompted = false;
+      this.agentForwardingEnabled = false;
+      resetAgentAuthUsage(connectConfig.agent);
       this.client.connect(connectConfig);
     });
   }
@@ -451,7 +461,7 @@ export class SSHBackend implements IRemoteBackend {
     return new Promise((resolve, reject) => {
       // SSH exec 会先交给远端用户的默认 shell；fish 会把部署脚本里的 `download=` 等 POSIX 语法当成错误。
       // 在 SSH 边界统一进入 /bin/sh，保证 remote deploy、preflight 和 server 启动脚本都按项目声明的 POSIX shell 语义执行。
-      this.client.exec(buildPosixShellExecCommand(command), (err, channel) => {
+      this.client.exec(buildPosixShellExecCommand(command), this.agentForwardExecOptions(), (err, channel) => {
         if (err) return reject(err);
 
         const onClose = createCloseEventController();
@@ -486,6 +496,14 @@ export class SSHBackend implements IRemoteBackend {
         });
       });
     });
+  }
+
+  /**
+   * ssh2 的 exec 选项支持 agentForward（类型定义遗漏，运行时可用）；只在认证经过 agent 时开启，
+   * 其余情况传空对象，与不传选项的默认行为一致。
+   */
+  private agentForwardExecOptions(): ExecOptions {
+    return this.agentForwardingEnabled ? ({ agentForward: true } as ExecOptions) : {};
   }
 
   async openDirectTcpChannel(port: number): Promise<Duplex> {
@@ -543,7 +561,7 @@ export class SSHBackend implements IRemoteBackend {
       // 这里和 exec 保持同一层 shell 策略，避免 detect/exists/readFile 在 fish 默认 shell 下先于部署失败。
       // 只有探测远端默认 shell 本身时才跳过 `/bin/sh`。
       const shellCommand = posixShell ? buildPosixShellExecCommand(command) : command;
-      this.client.exec(shellCommand, (err, channel) => {
+      this.client.exec(shellCommand, this.agentForwardExecOptions(), (err, channel) => {
         if (err) return reject(err);
         let stdout = "";
         let stderr = "";
