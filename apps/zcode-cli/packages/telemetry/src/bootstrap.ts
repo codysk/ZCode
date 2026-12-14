@@ -225,7 +225,9 @@ async function resolveStandaloneDeviceMid(
 ): Promise<string | undefined> {
   const stateFile = zcodeHome
     ? join(zcodeHome, "v2", "telemetry-state.json")
-    : join(homedir(), ".zcode", "v2", "telemetry-state.json");
+    // 修复原因：原实现硬编码系统家目录，遥测状态会写进原版 ~/.zcode。本包不依赖 @zcode/shared，
+    // 这里按 user-data-home 的同一契约（ZCODE_USER_HOME > USERPROFILE/HOME > homedir）就地解析。
+    : join(resolveTelemetryUserDataHome(process.env), ".zcode", "v2", "telemetry-state.json");
   const pending = pendingStandaloneDeviceMidByStateFile.get(stateFile);
   if (pending) return pending;
   const resolution = resolveStandaloneDeviceMidFromFile(stateFile);
@@ -421,4 +423,12 @@ function safeDecode(value: string): string {
   } catch {
     return value;
   }
+}
+
+/** 与 @zcode/shared/user-data-home 的 resolveUserDataHome 同一契约；原版生产不设置该变量，行为不变。 */
+function resolveTelemetryUserDataHome(env: NodeJS.ProcessEnv): string {
+  const override = env.ZCODE_USER_HOME?.trim();
+  if (override) return override;
+  const envHome = env.HOME?.trim() || env.USERPROFILE?.trim();
+  return envHome && envHome.length > 0 ? envHome : homedir();
 }

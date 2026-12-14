@@ -4,6 +4,7 @@
 // ============================================================
 
 import { createHash } from "node:crypto";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type {
@@ -170,7 +171,7 @@ function catalogKey(options: SkillCatalogSourceOptions): string {
   return createHash("sha256")
     .update(
       JSON.stringify([
-        resolve(options.homeDirectory ?? homedir()),
+        resolve(options.homeDirectory ?? resolveUserDataHome()),
         resolve(options.workingDirectory),
         [...(options.additionalDirectories ?? [])].map((path) => resolve(path)).toSorted(),
         options.configPaths,
@@ -214,7 +215,7 @@ function createCatalogView(
 async function createSharedSkillCatalogEntry(
   options: SkillCatalogSourceOptions,
 ): Promise<SharedSkillCatalogEntry> {
-  const home = resolve(options.homeDirectory ?? homedir());
+  const home = resolve(options.homeDirectory ?? resolveUserDataHome());
   const workingDirectory = resolve(options.workingDirectory);
   const projectBound = (await findWorktreeRoot(workingDirectory)) ?? workingDirectory;
   const loader = createSkillCatalogLoader({ ...options, homeDirectory: home, workingDirectory });

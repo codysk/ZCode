@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { OAUTH_SESSION_REVISION_KEY, OAUTH_LINKED_BIGMODEL_KEY } from "@zcode/shared";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -511,10 +512,10 @@ function validateCredentialValue(value: string): string {
 
 function resolveUserPath(value: string): string {
   if (value === "~") {
-    return homedir();
+    return resolveUserDataHome();
   }
   if (value.startsWith("~/")) {
-    return join(homedir(), value.slice(2));
+    return join(resolveUserDataHome(), value.slice(2));
   }
   return resolve(value);
 }

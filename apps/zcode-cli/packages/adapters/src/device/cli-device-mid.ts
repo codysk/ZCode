@@ -1,4 +1,5 @@
 import { mkdir, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createUuid } from "@zcode/shared";
@@ -210,10 +211,10 @@ function isProcessAlive(pid: number): boolean {
 
 function resolveUserPath(value: string): string {
   if (value === "~") {
-    return homedir();
+    return resolveUserDataHome();
   }
   if (value.startsWith("~/")) {
-    return join(homedir(), value.slice(2));
+    return join(resolveUserDataHome(), value.slice(2));
   }
   return resolve(value);
 }

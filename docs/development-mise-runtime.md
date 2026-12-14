@@ -59,8 +59,28 @@
   App 自己的解析，继承值会让打包版读原版配置）。E2E 不受影响：其 provider 配置指向仓库路径，
   `ZCODE_DESKTOP_*`、`ZCODE_DATA_BASE_DIR`、`ZCODE_OFFPEAK_*`、`ZCODE_CREDENTIAL_SECRET` 等
   测试变量不在清洗范围。
-- CLI 侧默认路径同根：`cli/log` 与 `cli/memory-diagnostics` 经 `resolveUserDataHome`
-  （`ZCODE_USER_HOME` 契约）解析，不再硬编码 `homedir()`。
+- **用户级 `.zcode` 路径的统一解析规则**：本机任何锚定用户主目录的 `.zcode` 路径，都必须经
+  `resolveUserDataHome()`（`@zcode/shared/user-data-home`）解析后再拼 `.zcode/...`，不得直接
+  `join(homedir(), ".zcode", ...)`，也不得自写只认 `HOME`/`USERPROFILE` 的 home 解析函数
+  （隔离注入的是 `ZCODE_USER_HOME`，不改 `HOME`）。适用范围与已覆盖位置：
+  1. CLI（`apps/zcode-cli`）：`cli/log`、`cli/memory-diagnostics`、会话库默认路径、model-io
+      rollout/debug、全局 workflows（定义库与脚本工作流的用户级目录）、浏览器登录态、
+      commands/skills 的用户级根目录、workspace-hook trust store、遥测状态文件、config 的
+      `~/` 展开（`resolvePath` / `resolveUserPath`）；
+  2. Host/Services：commands、hooks、MCP、skills、plugins、data-sync、subagents、settings-sync
+      的用户级目录，onboarding 使用证据，反馈诊断包，agent 日志路径，`~/.zcode/server/agents`
+      本地资源候选；
+  3. Desktop main：日志导出（`cli` 与 `computer-use/run`）、启动期语言设置的 `setting.json`
+      定位、用户级 MCP 目录、dev CUA helper 目录。
+  - 不依赖 `@zcode/shared` 的包（CLI telemetry）与 `.mjs` 脚本按同一契约就地解析
+    （`ZCODE_USER_HOME > USERPROFILE/HOME > homedir`）。
+  - 不在此规则内（有意保留真实主目录）：`.ssh`、`.claude` 与 `.claude.json`（Claude Code 自身
+    配置）、浏览器与系统应用发现、凭据加密的机器派生盐、终端 shell 的家目录、scratch 工作区、
+    用户显式传入的 `homeDir` 选项；远端主机上的 `~/.zcode/server` 等路径属于目标机器。
+  - 随 `ZCODE_DATA_BASE_DIR` 解析的路径（凭据、provider 配置、telemetry device id）保持以
+    该变量为准，fallback 仍是系统家目录（原版语义）。
+  - 回归守卫：`packages/desktop/test/userDataHomeHardcodedPath.test.ts` 扫描源码，新增
+    `join(homedir(), ".zcode"...)` 这类写法会直接失败。
 - **main 入口 import 顺序约束**：`desktopEarlyDataBaseDirBootstrap.js` 必须是 `main/index.ts`
   的第一个 import。main 的 `logger.ts` 在模块求值阶段就会 `mkdir(getAppConfigDir()/logs)`，
   而它可经 `preinstalled-tools → resourceManagerWindow → logger` 的依赖链被文件靠前的业务

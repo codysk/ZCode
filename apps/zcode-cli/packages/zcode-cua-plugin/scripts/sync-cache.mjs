@@ -18,6 +18,8 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { homedir } from "node:os";
+// 与 @zcode/shared/user-data-home 同一契约：脚本不经过 TS 入口，就地按 ZCODE_USER_HOME 解析。
+const userDataHome = () => process.env.ZCODE_USER_HOME?.trim() || homedir();
 import { stageSharpIntoBundledAgents } from "../../../../../packages/desktop/scripts/sharp-package-assets.mjs";
 import { stageKoffiIntoBundledAgents } from "../../../../../packages/desktop/scripts/koffi-package-assets.mjs";
 
@@ -44,7 +46,7 @@ const ENTRIES = [
 async function resolveCacheDir() {
   if (process.argv[2]) return resolve(process.argv[2]);
   const marketplace = join(
-    homedir(),
+    userDataHome(),
     ".zcode/cli/plugins/marketplaces/zcode-plugins-official/marketplace.json",
   );
   try {
@@ -57,7 +59,7 @@ async function resolveCacheDir() {
   } catch {
     // marketplace.json missing/unreadable — fall through to glob.
   }
-  const cacheRoot = join(homedir(), ".zcode/cli/plugins/cache/zcode-plugins-official/computer-use");
+  const cacheRoot = join(userDataHome(), ".zcode/cli/plugins/cache/zcode-plugins-official/computer-use");
   if (existsSync(cacheRoot)) {
     const dirs = await readdir(cacheRoot);
     if (dirs.length === 1) return join(cacheRoot, dirs[0]);

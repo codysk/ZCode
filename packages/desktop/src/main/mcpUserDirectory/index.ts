@@ -3,8 +3,8 @@
  */
 
 import { readFile } from "node:fs/promises";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { dirname, join } from "node:path";
-import { homedir } from "node:os";
 import type {
   CliMcpSource,
   LoadCliMcpFromUserDirectoryRequest,
@@ -62,8 +62,8 @@ const AGENTS_MCP_DESCRIPTOR: DirectoryMcpDescriptor = {
 };
 
 function resolveUserHomeDir(): string {
-  const envHome = process.env.HOME?.trim() || process.env.USERPROFILE?.trim();
-  return envHome && envHome.length > 0 ? envHome : homedir();
+  // 修复原因：原实现只认 HOME/USERPROFILE，无视 ZCODE_USER_HOME 隔离契约，用户级 MCP 会读写原版 ~/.zcode/cli。
+  return resolveUserDataHome();
 }
 
 const DIRECTORY_MCP_DESCRIPTORS: readonly DirectoryMcpDescriptor[] = [

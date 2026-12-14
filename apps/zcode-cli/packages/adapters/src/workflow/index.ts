@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { appendFile, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { dirname, extname, isAbsolute, join, normalize, parse } from "node:path";
 import type {
   WorkflowDefinition,
@@ -32,7 +32,8 @@ interface WorkflowIndexFile {
   runs: WorkflowRunListItem[];
 }
 
-const DEFAULT_WORKFLOW_ROOT = join(homedir(), ".zcode", "cli", "workflows");
+// 经统一入口解析：dev 与本 fork 打包版注入 ZCODE_USER_HOME，全局 workflows 不落进原版 ~/.zcode。
+const DEFAULT_WORKFLOW_ROOT = join(resolveUserDataHome(), ".zcode", "cli", "workflows");
 const WORKFLOW_DEFINITION_FILE_EXTENSION = ".json";
 
 export class NodeWorkflowStore implements WorkflowStorePort {

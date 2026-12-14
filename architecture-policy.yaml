@@ -2758,3 +2758,8 @@ exceptions:
     paths:
       - packages/desktop/test/electronBuilderBundledSourceServerAssets.test.ts
     reason: 新增工程测试文件，校验 electron-builder.config.js 的 source-server/<version> extraResources 映射与 afterPack 存在性断言、prepare 默认链路包含 stage:remote-assets、bundle 体积审计限额上调（spec：docs/desktop-bundle-size-architecture.md 新章节）；不接管 packages/desktop/test 其余未受管目录。
+  - id: user-data-home-hardcoded-path-guard-test
+    rule: unmanaged-new-file
+    paths:
+      - packages/desktop/test/userDataHomeHardcodedPath.test.ts
+    reason: 新增工程测试文件，扫描源码拦住 join(homedir(), ".zcode"...) 这类绕过 ZCODE_USER_HOME 隔离契约的写法（spec：docs/development-mise-runtime.md「用户级 .zcode 路径的统一解析规则」）；不接管 packages/desktop/test 其余未受管目录。

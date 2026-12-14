@@ -8,6 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { join } from "node:path";
 import type { ModelTextResult } from "@zcode/contracts";
 import { ZCODE_RUNTIME_ENV_KEY, normalizeZCodeRuntimeEnv } from "@zcode/shared";
@@ -585,9 +586,11 @@ function sanitizeFileSegment(value?: string): string {
 }
 
 // storage profile 回滚删除了自定义 CLI 根模块，遗留 import 会让 adapters 无法构建。
-// 这里保持历史语义：开发态写 ~/.zcode/cli/debug，生产态写 ~/.zcode/cli/rollout。
+// 这里保持历史语义：开发态写 <用户级数据根>/cli/debug，生产态写 <用户级数据根>/cli/rollout。
+  // 修复原因：原实现硬编码系统家目录，无视 ZCODE_USER_HOME 隔离契约（dev 与本 fork 打包版的数据根），
+  // 会读写原版 ~/.zcode。经统一入口 resolveUserDataHome 解析，与 App 侧同源。
 function getModelIOBaseDir(isDev: boolean): string {
-  return join(homedir(), ".zcode", "cli", isDev ? "debug" : "rollout");
+  return join(resolveUserDataHome(), ".zcode", "cli", isDev ? "debug" : "rollout");
 }
 
 function stringifyDebugRecord(record: Record<string, unknown>): string {

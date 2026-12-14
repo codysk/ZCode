@@ -1,5 +1,5 @@
 import { readdir, readFile, stat } from "node:fs/promises";
-import { homedir } from "node:os";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -30,7 +30,7 @@ import { DatabaseSync } from "node:sqlite";
  * 一律上抛由 UI 保守判不弹——读不了 ≠ 没有。
  */
 
-const DEFAULT_SESSION_DB_PATH = "~/.zcode/cli/db/db.sqlite";
+const DEFAULT_SESSION_DB_PATH = "~/.zcode/cli/db/db.sqlite"; // ~ 按用户级数据根解析
 
 /** 目录非空。仅 ENOENT 视为"无证据"；其他异常上抛，由 UI 侧保守判不弹。 */
 async function hasDirEntry(dir: string): Promise<boolean> {
@@ -83,7 +83,7 @@ export async function resolveAgentSessionDbPath(
   options: ResolveAgentSessionDbPathOptions = {},
 ): Promise<string | null> {
   const env = options.env ?? process.env;
-  const home = options.homedirPath ?? homedir();
+  const home = options.homedirPath ?? resolveUserDataHome();
   const readConfigFile = options.readConfigFile ?? ((path) => readFile(path, "utf-8"));
 
   const fromEnv = pickEnvSessionDbPath(env);

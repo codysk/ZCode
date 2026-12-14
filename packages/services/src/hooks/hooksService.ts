@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { readFile, realpath, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import type {
   Hook,
@@ -65,8 +65,9 @@ interface ZCodeConfigFile {
 }
 
 function resolveUserHomeDir(): string {
-  const envHome = process.env.HOME?.trim() || process.env.USERPROFILE?.trim();
-  return envHome && envHome.length > 0 ? envHome : homedir();
+  // 修复原因：原实现只认 HOME/USERPROFILE（硬编码系统家目录），无视 ZCODE_USER_HOME 隔离契约，
+  // dev 与本 fork 打包版会读写原版 ~/.zcode。经统一入口解析，与 CLI 侧同源。
+  return resolveUserDataHome();
 }
 
 function getRootDir(source: SettingsDirectorySource, workspacePath?: string): string {

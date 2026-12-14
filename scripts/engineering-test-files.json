@@ -186,5 +186,6 @@
   "scripts/preinstalled-tools/catalog.test.ts",
   "scripts/test/audit-conversation-session-json-out.test.mjs",
   "packages/desktop/test/electronBuilderBundledSourceServerAssets.test.ts",
-  "packages/desktop/test/sourceServerBundledReleaseResolver.test.ts"
+  "packages/desktop/test/sourceServerBundledReleaseResolver.test.ts",
+  "packages/desktop/test/userDataHomeHardcodedPath.test.ts"
 ]

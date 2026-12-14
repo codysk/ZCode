@@ -5,7 +5,7 @@ import type {
   SessionStorePort,
   WorkflowAgentCallInput,
 } from "@zcode/contracts";
-import { homedir } from "node:os";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { isAbsolute, join, relative } from "node:path";
 
 const STRUCTURED_OUTPUT_PROMPT =
@@ -171,7 +171,7 @@ export function inferScriptWorkflowScope(
   workingDirectory: string,
 ): "explicit" | "project" | "user" {
   if (isWithin(scriptPath, join(workingDirectory, ".zcode", "workflows"))) return "project";
-  if (isWithin(scriptPath, join(homedir(), ".zcode", "workflows"))) return "user";
+  if (isWithin(scriptPath, join(resolveUserDataHome(), ".zcode", "workflows"))) return "user";
   return "explicit";
 }
 

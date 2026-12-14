@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { readFile, readdir, realpath, stat } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { SKILL_DATA_SYNC_MAX_ITEM_BYTES } from "@zcode/shared";
@@ -30,7 +30,9 @@ export function createSkillSyncService(options?: { maxArchiveBytes?: number }): 
 }
 
 export function resolveUserHomeDir(): string {
-  return process.env.HOME?.trim() || process.env.USERPROFILE?.trim() || homedir();
+  // 修复原因：原实现只认 HOME/USERPROFILE（硬编码系统家目录），无视 ZCODE_USER_HOME 隔离契约，
+  // dev 与本 fork 打包版会读写原版 ~/.zcode。经统一入口解析，与 CLI 侧同源。
+  return resolveUserDataHome();
 }
 
 export function getUserZcodeSkillRoot(): string {

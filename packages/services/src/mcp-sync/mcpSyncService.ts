@@ -1,5 +1,5 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { basename, dirname, join, posix, win32 } from "node:path";
 import type {
   LoadCliMcpFromUserDirectoryRequest,
@@ -101,7 +101,9 @@ export function createMcpSyncService(
 }
 
 export function resolveUserHomeDir(): string {
-  return process.env.HOME?.trim() || process.env.USERPROFILE?.trim() || homedir();
+  // 修复原因：原实现只认 HOME/USERPROFILE（硬编码系统家目录），无视 ZCODE_USER_HOME 隔离契约，
+  // dev 与本 fork 打包版会读写原版 ~/.zcode。经统一入口解析，与 CLI 侧同源。
+  return resolveUserDataHome();
 }
 
 function buildDirectoryConfigPath(

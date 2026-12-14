@@ -9,7 +9,9 @@ import type { Locale } from "@zcode/shared";
  * 否则用 HOME / USERPROFILE。不能直接用 os.homedir()，否则隔离实例会读到真实用户的设置。
  */
 function resolveBootstrapHomeDir(): string {
+  // 修复原因：原实现不认 ZCODE_USER_HOME，fork 打包版启动时会读原版 ~/.zcode/v2/setting.json 的语言设置。
   const envHome =
+    process.env.ZCODE_USER_HOME?.trim() ||
     process.env.ZCODE_DESKTOP_HOME_DIR?.trim() ||
     process.env.HOME?.trim() ||
     process.env.USERPROFILE?.trim();

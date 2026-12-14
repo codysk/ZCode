@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- 导出日志流程涉及文件收集、脱敏与打包，集中维护便于排查与一致性 */
 import { constants, createReadStream, createWriteStream } from "node:fs";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import {
   access,
   copyFile,
@@ -12,7 +13,6 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
-import { homedir } from "node:os";
 import { dirname, join, posix } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -37,8 +37,9 @@ function getZCodeDataDir() {
   return getAppConfigDir();
 }
 
+// 经统一入口解析：随 ZCODE_USER_HOME 隔离，不读原版 ~/.zcode。
 function getZCodeCliDir() {
-  return join(homedir(), ".zcode", "cli");
+  return join(resolveUserDataHome(), ".zcode", "cli");
 }
 
 function getZCodeCliLogDir() {
@@ -51,7 +52,7 @@ function getZCodeCliLogDir() {
  * helperExitLogPathFor）。同目录下还有 `.tokens` broker 凭据，收集时必须按文件名白名单。
  */
 function getCuaHelperRunDir() {
-  return join(homedir(), ".zcode", "computer-use", "run");
+  return join(resolveUserDataHome(), ".zcode", "computer-use", "run");
 }
 
 function isCuaHelperDiagnosticFileName(fileName: string): boolean {

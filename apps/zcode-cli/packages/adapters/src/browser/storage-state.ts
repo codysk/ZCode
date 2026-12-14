@@ -144,7 +144,10 @@ export function resolveDefaultBrowserStatePath(
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform | string = process.platform,
 ): string {
-  // 与 os.homedir() 同一规则：Windows 只认 USERPROFILE，Git Bash 等环境设置的 HOME 不能改变默认位置。
+  // 修复原因：原实现只认 USERPROFILE/HOME，无视 ZCODE_USER_HOME 隔离契约，登录态会落进原版 ~/.zcode。
+  // 隔离变量优先；未设置时保持原规则：Windows 只认 USERPROFILE，Git Bash 等设置的 HOME 不改变默认位置。
+  const override = env.ZCODE_USER_HOME?.trim();
+  if (override) return join(override, ...DEFAULT_BROWSER_STATE_PATH_SEGMENTS);
   const envHome = platform === WINDOWS_PLATFORM ? env.USERPROFILE : env.HOME;
   return join(envHome?.trim() || homedir(), ...DEFAULT_BROWSER_STATE_PATH_SEGMENTS);
 }

@@ -1,7 +1,7 @@
 /* eslint-disable max-lines -- commandsService 需要集中处理目录来源优先级、读写和命令解析，拆分会削弱读取顺序的一致性 */
 import { access, lstat, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
   ZCODE_COMMAND_AGENT_SOURCE,
@@ -26,8 +26,9 @@ import { readInstalledPluginRoots } from "#src/plugins/installedPluginRoots.js";
 import { updateJsonObjectFile } from "#src/fs/atomicFileUtils.js";
 
 function resolveUserHomeDir() {
-  const envHome = process.env.HOME?.trim() || process.env.USERPROFILE?.trim();
-  return envHome && envHome.length > 0 ? envHome : homedir();
+  // 修复原因：原实现只认 HOME/USERPROFILE（硬编码系统家目录），无视 ZCODE_USER_HOME 隔离契约，
+  // dev 与本 fork 打包版会读写原版 ~/.zcode。经统一入口解析，与 CLI 侧同源。
+  return resolveUserDataHome();
 }
 
 interface CommandAgentSourceDescriptor {

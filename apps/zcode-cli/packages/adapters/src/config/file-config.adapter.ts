@@ -2,7 +2,6 @@
 
 import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { basename, dirname, join, resolve } from "node:path";
 import type { RuntimeConfigPatch, UiLocale } from "@zcode/contracts";
@@ -76,7 +75,7 @@ function getDefaultBaseDir(): string {
  */
 export function resolvePath(path: string): string {
   if (path.startsWith("~/")) {
-    return join(homedir(), path.slice(2));
+    return join(resolveUserDataHome(), path.slice(2));
   }
   return resolve(path);
 }

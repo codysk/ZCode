@@ -1,4 +1,5 @@
 import { chmod, mkdir, open, readFile, rename, rm, stat, unlink } from "node:fs/promises";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import type { FileHandle } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -130,7 +131,7 @@ export interface WorkspaceHookTrustStorePathOptions {
 export async function resolveWorkspaceHookTrustStorePath(
   options: WorkspaceHookTrustStorePathOptions = {},
 ): Promise<string> {
-  const home = resolve(options.homeDir ?? homedir());
+  const home = resolve(options.homeDir ?? resolveUserDataHome());
   const userConfigPath = resolve(
     options.userConfigPath ?? join(home, ".zcode", "cli", "config.json"),
   );

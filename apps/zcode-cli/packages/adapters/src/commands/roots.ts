@@ -1,4 +1,5 @@
 import { stat } from "node:fs/promises";
+import { resolveUserDataHome } from "@zcode/shared/user-data-home";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { CustomCommandRoot, CustomCommandSource } from "@zcode/contracts";
@@ -25,7 +26,7 @@ export async function resolveDefaultCustomCommandRoots(
   const resolvedWorkingDirectory = resolve(workingDirectory);
   const roots: CustomCommandRoot[] = [];
   const includeZcode = options.includeZcodeCommands ?? true;
-  const home = options.homeDirectory ?? homedir();
+  const home = options.homeDirectory ?? resolveUserDataHome();
   let priority = 0;
   const nextPriority = () => {
     priority += PRIORITY_STEP;
