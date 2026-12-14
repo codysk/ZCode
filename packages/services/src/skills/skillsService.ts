@@ -64,9 +64,6 @@ function truncateDescription(value: string, maxLength: number): string {
   }
   return value.slice(0, end);
 }
-function resolveUserHomeDir() {
-  const envHome = process.env.HOME?.trim() || process.env.USERPROFILE?.trim();
-  return envHome && envHome.length > 0 ? envHome : homedir();
 function resolveUserHomeDir(): string {
   // 与原版数据隔离：统一走 resolveUserDataHome，不直接读 HOME/USERPROFILE。
   return resolveUserDataHome();

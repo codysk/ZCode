@@ -19,7 +19,8 @@ function isNotFoundError(error: unknown): boolean {
 
 function getProjectMemoriesRoot(): string {
   // 桌面数据位置不迁移 CLI 记忆；与 CLI 展开默认存储路径中的 ~ 一致。
-  return join(homedir(), ".zcode", "cli", "memories", "projects");
+  // 与原版数据隔离：随 ZCODE_USER_HOME 解析，不直接读系统 HOME 下的 ~/.zcode。
+  return join(resolveUserDataHome(), ".zcode", "cli", "memories", "projects");
 }
 
 function isValidPathSegment(value: string): boolean {

@@ -390,24 +390,17 @@ export function useRootWorkspaceActions({
         let activeDraft: PendingTaskDraft | null = pendingDraft;
         const projectService = services.projectService;
         if (!projectService) throw new Error("project.service-unavailable");
-        // worktree 模式由 Host 新建受管 worktree 并返回其中的 cwd；不复用未归类草稿目录。
-        const worktreeParam =
-          typeof request === "object" && request.worktree && projectId
-            ? { worktree: request.worktree }
-            : {};
         const prepareSessionWithDraftRecovery = async () => {
           if (!activeDraft) {
             return projectService.prepareSession({
               ...(projectId ? { projectId } : {}),
               ...(hostId ? { hostId } : {}),
-              ...worktreeParam,
             });
           }
           try {
             return await projectService.prepareSession({
               ...(projectId ? { projectId } : {}),
               ...(hostId ? { hostId } : {}),
-              ...worktreeParam,
               // 显式 local 与省略 Host 是同一入口，不能漏掉待发送身份而另建目录。
               ...(activeDraft
                 ? { draftId: activeDraft.draftId, reuseDraft: Boolean(activeDraft.workspacePath) }
@@ -424,7 +417,6 @@ export function useRootWorkspaceActions({
             return projectService.prepareSession({
               ...(projectId ? { projectId } : {}),
               ...(hostId ? { hostId } : {}),
-              ...worktreeParam,
             });
           }
         };
